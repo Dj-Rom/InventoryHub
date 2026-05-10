@@ -1,0 +1,23 @@
+[
+    {
+        "Id": 1,
+        "Name": "Ноутбук Pro",
+        "Category": "Электроника",
+        "Quantity": 15,
+        "Price": 1200
+    },
+    {
+        "Id": 2,
+        "Name": "Беспроводная мышь",
+        "Category": "Электроника",
+        "Quantity": 50,
+        "Price": 25
+    },
+    {
+        "Id": 3,
+        "Name": "Офисный стол",
+        "Category": "Мебель",
+        "Quantity": 8,
+        "Price": 300
+    }
+]

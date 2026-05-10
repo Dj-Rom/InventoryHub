@@ -1,0 +1,216 @@
+@page "/products"
+@using InventoryHub.Shared
+@inject SignalRService SignalRService
+
+<PageTitle>Управление товарами | InventoryHub</PageTitle>
+
+<div class="products-container">
+    <h1>📋 Управление товарами</h1>
+    
+    @if (_products == null)
+    {
+        <div class="loading">Загрузка...</div>
+    }
+    else
+    {
+        <table class="products-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Название</th>
+                    <th>Категория</th>
+                    <th>Количество</th>
+                    <th>Цена</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var product in _products)
+                {
+                    <tr class="@(product.Quantity < 10 ? "low-stock" : "")">
+                        @if (_editingId == product.Id)
+                        {
+                            <td>@product.Id</td>
+                            <td><input @bind="_editForm.Name" class="edit-input" /></td>
+                            <td><input @bind="_editForm.Category" class="edit-input" /></td>
+                            <td><input @bind="_editForm.Quantity" type="number" class="edit-input" /></td>
+                            <td><input @bind="_editForm.Price" type="number" step="0.01" class="edit-input" /></td>
+                            <td>
+                                <button class="btn-save" @onclick="() => SaveEdit(product.Id)">💾 Сохранить</button>
+                                <button class="btn-cancel" @onclick="() => CancelEdit()">❌ Отмена</button>
+                            </td>
+                        }
+                        else
+                        {
+                            <td>@product.Id</td>
+                            <td>@product.Name</td>
+                            <td>@product.Category</td>
+                            <td>
+                                @product.Quantity
+                                @if (product.Quantity < 10)
+                                {
+                                    <span class="warning-icon">⚠️</span>
+                                }
+                            </td>
+                            <td>@product.Price.ToString("C")</td>
+                            <td>
+                                <button class="btn-edit" @onclick="() => StartEdit(product)">✏️ Редактировать</button>
+                                <button class="btn-delete" @onclick="() => DeleteProduct(product.Id)">🗑️ Удалить</button>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private List<Product>? _products;
+    private int? _editingId;
+    private ProductUpdateDto _editForm = new();
+    
+    protected override async Task OnInitializedAsync()
+    {
+        SignalRService.OnProductsReceived += OnProductsReceived;
+        SignalRService.OnProductAdded += OnProductChanged;
+        SignalRService.OnProductUpdated += OnProductChanged;
+        SignalRService.OnProductDeleted += OnProductDeleted;
+        
+        await SignalRService.StartAsync();
+        await SignalRService.GetAllProducts();
+    }
+    
+    private void OnProductsReceived(IEnumerable<Product> products)
+    {
+        _products = products.ToList();
+        InvokeAsync(StateHasChanged);
+    }
+    
+    private void OnProductChanged(Product product)
+    {
+        SignalRService.GetAllProducts();
+    }
+    
+    private void OnProductDeleted(int id)
+    {
+        _products?.RemoveAll(p => p.Id == id);
+        InvokeAsync(StateHasChanged);
+    }
+    
+    private void StartEdit(Product product)
+    {
+        _editingId = product.Id;
+        _editForm = new ProductUpdateDto
+        {
+            Name = product.Name,
+            Category = product.Category,
+            Quantity = product.Quantity,
+            Price = product.Price
+        };
+    }
+    
+    private async Task SaveEdit(int id)
+    {
+        await SignalRService.UpdateProduct(id, _editForm);
+        CancelEdit();
+    }
+    
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _editForm = new();
+    }
+    
+    private async Task DeleteProduct(int id)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", "Удалить товар?"))
+        {
+            await SignalRService.DeleteProduct(id);
+        }
+    }
+    
+    public void Dispose()
+    {
+        SignalRService.OnProductsReceived -= OnProductsReceived;
+        SignalRService.OnProductAdded -= OnProductChanged;
+        SignalRService.OnProductUpdated -= OnProductChanged;
+        SignalRService.OnProductDeleted -= OnProductDeleted;
+    }
+}
+
+<style>
+    .products-container {
+        background-color: white;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    
+    .products-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 1rem;
+    }
+    
+    .products-table th,
+    .products-table td {
+        padding: 0.75rem;
+        text-align: left;
+        border-bottom: 1px solid #eee;
+    }
+    
+    .products-table th {
+        background-color: #f8f9fa;
+        font-weight: 600;
+    }
+    
+    .products-table tr:hover {
+        background-color: #f5f5f5;
+    }
+    
+    .low-stock {
+        background-color: #fff3cd;
+    }
+    
+    .warning-icon {
+        color: #e74c3c;
+        margin-left: 0.25rem;
+    }
+    
+    .edit-input {
+        padding: 0.5rem;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        width: 100%;
+    }
+    
+    .btn-edit,
+    .btn-save {
+        background-color: #3498db;
+        color: white;
+        border: none;
+        padding: 0.25rem 0.75rem;
+        border-radius: 4px;
+        cursor: pointer;
+        margin-right: 0.5rem;
+    }
+    
+    .btn-delete,
+    .btn-cancel {
+        background-color: #e74c3c;
+        color: white;
+        border: none;
+        padding: 0.25rem 0.75rem;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+    
+    .btn-save {
+        background-color: #2ecc71;
+    }
+    
+    .btn-cancel {
+        background-color: #95a5a6;
+    }
+</style>

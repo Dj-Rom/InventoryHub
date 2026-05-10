@@ -1,0 +1,164 @@
+@page "/add-product"
+@using InventoryHub.Shared
+@inject SignalRService SignalRService
+
+<PageTitle>Добавить товар | InventoryHub</PageTitle>
+
+<div class="add-product-container">
+    <h1>➕ Добавить новый товар</h1>
+    
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="@(_isSuccess ? "success-message" : "error-message")">
+            @_message
+        </div>
+    }
+    
+    <form @onsubmit="HandleSubmit" class="product-form">
+        <div class="form-group">
+            <label>Название товара *</label>
+            <input @bind="_product.Name" type="text" class="form-input" required />
+        </div>
+        
+        <div class="form-group">
+            <label>Категория *</label>
+            <select @bind="_product.Category" class="form-input" required>
+                <option value="">Выберите категорию</option>
+                <option value="Электроника">Электроника</option>
+                <option value="Мебель">Мебель</option>
+                <option value="Офис">Офис</option>
+                <option value="Другое">Другое</option>
+            </select>
+        </div>
+        
+        <div class="form-row">
+            <div class="form-group">
+                <label>Количество *</label>
+                <input @bind="_product.Quantity" type="number" min="0" class="form-input" required />
+            </div>
+            
+            <div class="form-group">
+                <label>Цена ($) *</label>
+                <input @bind="_product.Price" type="number" min="0" step="0.01" class="form-input" required />
+            </div>
+        </div>
+        
+        <button type="submit" class="btn-submit" disabled="@_isSubmitting">
+            @(_isSubmitting ? "Добавление..." : "➕ Добавить товар")
+        </button>
+    </form>
+</div>
+
+@code {
+    private ProductCreateDto _product = new();
+    private bool _isSubmitting;
+    private string? _message;
+    private bool _isSuccess;
+    
+    protected override async Task OnInitializedAsync()
+    {
+        await SignalRService.StartAsync();
+    }
+    
+    private async Task HandleSubmit()
+    {
+        _isSubmitting = true;
+        _message = null;
+        
+        await SignalRService.AddProduct(_product);
+        
+        _isSuccess = true;
+        _message = "Товар успешно добавлен!";
+        _product = new();
+        
+        _isSubmitting = false;
+        
+        await Task.Delay(3000);
+        _message = null;
+        StateHasChanged();
+    }
+}
+
+<style>
+    .add-product-container {
+        background-color: white;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        max-width: 600px;
+        margin: 0 auto;
+    }
+    
+    .product-form {
+        margin-top: 1.5rem;
+    }
+    
+    .form-group {
+        margin-bottom: 1rem;
+    }
+    
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+    }
+    
+    label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: 500;
+        color: #2c3e50;
+    }
+    
+    .form-input {
+        width: 100%;
+        padding: 0.75rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        font-size: 1rem;
+        transition: border-color 0.3s;
+    }
+    
+    .form-input:focus {
+        outline: none;
+        border-color: #3498db;
+    }
+    
+    .btn-submit {
+        width: 100%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 0.75rem;
+        border-radius: 8px;
+        font-size: 1rem;
+        cursor: pointer;
+        transition: transform 0.3s;
+        margin-top: 1rem;
+    }
+    
+    .btn-submit:hover:not(:disabled) {
+        transform: translateY(-2px);
+    }
+    
+    .btn-submit:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+    
+    .success-message {
+        background-color: #d4edda;
+        color: #155724;
+        padding: 0.75rem;
+        border-radius: 8px;
+        margin-bottom: 1rem;
+    }
+    
+    .error-message {
+        background-color: #f8d7da;
+        color: #721c24;
+        padding: 0.75rem;
+        border-radius: 8px;
+        margin-bottom: 1rem;
+    }
+</style>
